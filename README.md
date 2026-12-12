@@ -152,9 +152,14 @@ php artisan test --filter=OrderLifecycleTest
 
 ## توثيق الـ API
 
-التوثيق الكامل في **Postman Collection**: [`docs/postman/book-borrowing-api.postman_collection.json`](docs/postman/book-borrowing-api.postman_collection.json)
+| الملف | الاستخدام |
+|---|---|
+| [`docs/API.md`](docs/API.md) | **للقراءة والفهم**: كل الـ Endpoints مع الشرح والأمثلة، تُقرأ في VS Code أو GitHub بدون Postman |
+| [`docs/postman/book-borrowing-api.postman_collection.json`](docs/postman/book-borrowing-api.postman_collection.json) | **للتجربة**: مجموعة Postman جاهزة للتشغيل |
+| `docs/postman/book-borrowing-local.postman_environment.json` | بيئة Postman: الخادم على نفس الجهاز |
+| `docs/postman/book-borrowing-android-emulator.postman_environment.json` | بيئة Postman: عنوان محاكي Android (`10.0.2.2`) |
 
-1. Postman ← **Import** ← اختر الملف.
+1. Postman ← **Import** ← اسحب ملف المجموعة وملف البيئة، ثم اختر البيئة من أعلى يمين Postman.
 2. نفّذ «تسجيل الدخول (مستعير)» و«تسجيل الدخول (صاحب المكتبة)»؛ تُحفظ الـ Tokens تلقائياً.
 3. لكل طلب: وصف بالعربية، الصلاحية، جدول الحقول، رموز الحالة، وأمثلة نجاح وأخطاء حقيقية.
 

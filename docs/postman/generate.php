@@ -912,6 +912,131 @@ $collection = [
 $target = __DIR__.'/book-borrowing-api.postman_collection.json';
 file_put_contents($target, json_encode($collection, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
 
+/*
+|--------------------------------------------------------------------------
+| Postman environments
+|--------------------------------------------------------------------------
+| Only base_url and lang: environment values override collection variables in
+| Postman, so defining the token variables here would hide the tokens that the
+| login requests save into the collection.
+*/
+
+$environments = [
+    'local' => ['Book Borrowing — Local', 'http://localhost:8000/api/v1'],
+    'android-emulator' => ['Book Borrowing — Android Emulator', 'http://10.0.2.2:8000/api/v1'],
+];
+
+foreach ($environments as $slug => [$name, $baseUrl]) {
+    file_put_contents(__DIR__."/book-borrowing-{$slug}.postman_environment.json", json_encode([
+        'id' => md5($slug),
+        'name' => $name,
+        'values' => [
+            ['key' => 'base_url', 'value' => $baseUrl, 'type' => 'default', 'enabled' => true],
+            ['key' => 'lang', 'value' => 'ar', 'type' => 'default', 'enabled' => true],
+        ],
+        '_postman_variable_scope' => 'environment',
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+}
+
+/*
+|--------------------------------------------------------------------------
+| Readable Markdown reference (docs/API.md)
+|--------------------------------------------------------------------------
+| Same content as the collection, for reading in VS Code / GitHub without Postman.
+*/
+
+/**
+ * Keeps long lists short in the readable docs (first 2 entries).
+ */
+function shortenForDocs(mixed $value, int $depth = 0): mixed
+{
+    if (! is_array($value)) {
+        return $value;
+    }
+
+    if (array_is_list($value) && count($value) > 2 && $depth > 0) {
+        $kept = array_map(fn ($v) => shortenForDocs($v, $depth + 1), array_slice($value, 0, 2));
+        $kept[] = '… ('.(count($value) - 2).' more)';
+
+        return $kept;
+    }
+
+    return array_map(fn ($v) => shortenForDocs($v, $depth + 1), $value);
+}
+
+function jsonBlock(mixed $data): string
+{
+    return "```json\n".json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n```\n";
+}
+
+$authLabel = fn (array $request): string => match (true) {
+    ($request['auth']['type'] ?? '') === 'noauth' => '(none — public endpoint)',
+    str_contains(json_encode($request['auth']), 'admin_token') => 'Bearer {admin_token}',
+    default => 'Bearer {token}',
+};
+
+$md = "<div dir=\"rtl\">\n\n";
+$md .= "# مرجع الـ API — نظام استعارة الكتب (v1)\n\n";
+$md .= "> مولّد تلقائياً من `docs/postman/generate.php` — كل الأمثلة استجابات حقيقية من الخادم. لا تعدّل هذا الملف يدوياً.\n\n";
+$md .= "## استيراد المجموعة في Postman\n";
+$md .= "1. افتح Postman ← **Import** ← اسحب الملفات من `docs/postman/`:\n";
+$md .= "   - `book-borrowing-api.postman_collection.json` (المجموعة)\n";
+$md .= "   - `book-borrowing-local.postman_environment.json` (للعمل على نفس الجهاز)\n";
+$md .= "   - `book-borrowing-android-emulator.postman_environment.json` (اختياري: نفس عنوان محاكي Android)\n";
+$md .= "2. اختر البيئة من القائمة أعلى يمين Postman.\n";
+$md .= "3. شغّل الخادم: `php artisan serve`.\n";
+$md .= "4. نفّذ «تسجيل الدخول (مستعير)» ثم «تسجيل الدخول (صاحب المكتبة)» من مجلد 01؛ تُحفظ الـ Tokens تلقائياً.\n";
+$md .= "5. لتغيير اللغة: عدّل المتغير `lang` إلى `en`.\n\n";
+
+$md .= "## الفهرس\n";
+foreach ($collection['item'] as $folder) {
+    $md .= "- **{$folder['name']}**\n";
+    foreach ($folder['item'] as $item) {
+        $anchor = 'ep-'.substr(md5($folder['name'].$item['name']), 0, 8);
+        $md .= "  - [`{$item['request']['method']}` {$item['name']}](#{$anchor})\n";
+    }
+}
+
+$md .= "\n---\n\n".str_replace('# Book Borrowing API — v1', '## نظرة عامة', $overview)."\n";
+
+foreach ($collection['item'] as $folder) {
+    $md .= "\n---\n\n## {$folder['name']}\n\n{$folder['description']}\n";
+
+    foreach ($folder['item'] as $item) {
+        $request = $item['request'];
+        $anchor = 'ep-'.substr(md5($folder['name'].$item['name']), 0, 8);
+        $url = str_replace('{{base_url}}', '', $request['url']['raw']);
+
+        $md .= "\n<a id=\"{$anchor}\"></a>\n### {$item['name']}\n\n";
+        $md .= "<div dir=\"ltr\">\n\n```http\n{$request['method']} /api/v1{$url}\nAuthorization: {$authLabel($request)}\nAccept-Language: ar\n```\n\n</div>\n\n";
+        // Sub-sections one level below the endpoint heading.
+        $md .= str_replace("\n### ", "\n#### ", $request['description'])."\n";
+
+        if (($request['body']['mode'] ?? null) === 'raw') {
+            $md .= "\n**مثال على الطلب (Request Body):**\n\n<div dir=\"ltr\">\n\n```json\n{$request['body']['raw']}\n```\n\n</div>\n";
+        } elseif (($request['body']['mode'] ?? null) === 'formdata') {
+            $md .= "\n**الطلب (multipart/form-data):**\n\n| الحقل | القيمة |\n|---|---|\n";
+            foreach ($request['body']['formdata'] as $field) {
+                $md .= "| `{$field['key']}` | ".(($field['type'] ?? 'text') === 'file' ? '(ملف صورة)' : $field['value'])." |\n";
+            }
+        }
+
+        foreach ($item['response'] as $response) {
+            $md .= "\n<details>\n<summary><b>{$response['name']}</b></summary>\n\n<div dir=\"ltr\">\n\n";
+            if (isset($response['originalRequest']['url']['query'])) {
+                $md .= '`'.str_replace('{{base_url}}', '/api/v1', $response['originalRequest']['url']['raw'])."`\n\n";
+            }
+            $md .= jsonBlock(shortenForDocs(json_decode($response['body'], true)));
+            $md .= "\n</div>\n</details>\n";
+        }
+    }
+}
+
+$md .= "\n</div>\n";
+file_put_contents(dirname(__DIR__).'/API.md', $md);
+
 $requests = array_sum(array_map('count', $folders));
 $examples = array_sum(array_map(fn ($items) => array_sum(array_map(fn ($i) => count($i['response']), $items)), $folders));
-fwrite(STDOUT, "Written {$target}\n{$requests} requests, {$examples} examples, ".count($folders)." folders.\n");
+fwrite(STDOUT, "Written {$target}\n");
+fwrite(STDOUT, 'Written '.count($environments)." environments and docs/API.md\n");
+fwrite(STDOUT, "{$requests} requests, {$examples} examples, ".count($folders)." folders.\n");
